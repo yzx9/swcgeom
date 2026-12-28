@@ -267,7 +267,7 @@ def parse_swc(
 
     re_swc_cols = [
         r"([0-9]+)",  # id
-        r"([0-9]+)",  # type
+        r"(-?[0-9]+)",  # type
         RE_FLOAT,  # x
         RE_FLOAT,  # y
         RE_FLOAT,  # z
@@ -287,6 +287,7 @@ def parse_swc(
     last_group = 7 + len(extras) + 1
     ignored_comment = f"# {' '.join(names.cols())}"
     flag = True
+    warned_negative_type = False
 
     comments = []
     with FileReader(fname, encoding=encoding) as f:
@@ -324,11 +325,22 @@ def parse_swc(
 
             for j, trans in enumerate(transforms):
                 try:
-                    vals[j].append(trans(match.group(j + 1)))
+                    val = trans(match.group(j + 1))
                 except ValueError as e:
                     raise ValueError(
                         f"Invalid data format in row {i + 1}, column {j + 1} ('{keys[j]}') in `{fname}`: {match.group(j + 1)}"
                     ) from e
+                if j == 1 and val < -2147483648:
+                    raise ValueError(
+                        f"{keys[j]} out of int32 range in row {i + 1} of `{fname}`: {val}"
+                    )
+                if j == 1 and not warned_negative_type and val < 0:
+                    warnings.warn(
+                        f"Negative {names.type} ({val}) detected in row {i + 1} of `{fname}`; "
+                        "SWC node types are expected to be non-negative integers."
+                    )
+                    warned_negative_type = True
+                vals[j].append(val)
 
     df = pd.DataFrame.from_dict(dict(zip(keys, vals)))
     return df, comments
