@@ -16,7 +16,7 @@ import nrrd
 import numpy as np
 import numpy.typing as npt
 import tifffile
-from typing_extensions import deprecated
+from typing_extensions import deprecated, override
 
 from swcgeom.images.loaders import PBD, Raw
 
@@ -49,32 +49,34 @@ class ImageStack(ABC, Generic[ScalarType]):
 
     # fmt: off
     @overload
-    @abstractmethod
     def __getitem__(self, key: int) -> npt.NDArray[ScalarType]: ...                     # array of shape (Y, Z, C)
     @overload
-    @abstractmethod
     def __getitem__(self, key: tuple[int, int]) -> npt.NDArray[ScalarType]: ...         # array of shape (Z, C)
     @overload
-    @abstractmethod
     def __getitem__(self, key: tuple[int, int, int]) -> npt.NDArray[ScalarType]: ...    # array of shape (C,)
     @overload
-    @abstractmethod
     def __getitem__(self, key: tuple[int, int, int, int]) -> ScalarType: ...            # value
     @overload
-    @abstractmethod
     def __getitem__(
         self, key: slice | tuple[slice, slice] | tuple[slice, slice, slice] |  tuple[slice, slice, slice, slice],
     ) -> npt.NDArray[ScalarType]: ... # array of shape (X, Y, Z, C)
     @overload
-    @abstractmethod
     def __getitem__(self, key: npt.NDArray[np.integer[Any]]) -> npt.NDArray[ScalarType]: ...
     # fmt: on
-    @abstractmethod
     def __getitem__(self, key):
         """Get pixel/patch of image stack.
 
         Returns:
-            value: NDArray which shape depends on key. If key is tuple of ints,
+            value: NDArray whose shape depends on key.
+        """
+        return self.getitem(key)
+
+    @abstractmethod
+    def getitem(self, key):
+        """Get pixel/patch of image stack.
+
+        Returns:
+            value: NDArray whose shape depends on key.
         """
         raise NotImplementedError()
 
@@ -223,7 +225,8 @@ class NDArrayImageStack(ImageStack[ScalarType]):
 
         self.imgs = imgs
 
-    def __getitem__(self, key):
+    @override
+    def getitem(self, key):
         return self.imgs.__getitem__(key)
 
     def get_full(self) -> npt.NDArray[ScalarType]:
@@ -341,7 +344,8 @@ class TeraflyImageStack(ImageStack[ScalarType]):
 
         self._listdir, self._read_patch = listdir, read_patch
 
-    def __getitem__(self, key):
+    @override
+    def getitem(self, key):
         """Get images in max resolution.
 
         >>> imgs[0, 0, 0, 0]  # get value # doctest: +SKIP
